@@ -14,7 +14,7 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_SETTINGS = {
-  collegeName: 'R.M.K. Engineering College',
+  collegeName: 'Rmk transport',
   logoDataUrl: 'assets/logo-crest.png',
   transportOfficePhone: '+91 44 6790 6790',
   emergencyHelpline: '+91 98400 00112',
