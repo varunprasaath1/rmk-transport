@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>College Bus Transport Portal</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-icon" id="brandIcon"><img src="assets/logo-crest.png" alt="R.M.K. Engineering College Logo" class="brand-logo-img" /></div>
+        <div class="brand-text">
+          <strong id="navCollegeName">R.M.K. Engineering College</strong>
+          <span>An Autonomous Institution • Bus Transport</span>
+        </div>
+      </a>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">☰</button>
+      <nav class="nav-links" id="navLinks">
+        <a href="#routes" class="active">Routes &amp; Schedules</a>
+        <a href="#parking-map">Parking Bay Map</a>
+        <a href="#notices">Announcements</a>
+        <a href="#contacts">Contacts</a>
+        <a href="admin.html" class="btn-admin">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="alert-strip" id="alertStrip" hidden>
+    <div class="container alert-strip-inner">
+      <span class="alert-pill">Service Update</span>
+      <span id="alertStripText"></span>
+    </div>
+  </div>
+
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-badge">Official Campus Bus &amp; Bay Directory</div>
+        <h1>Find Your College Bus Route, Stops &amp; Campus Parking Bay</h1>
+        <p id="heroSubtitle">
+          Search across all 38 campus bus routes, inspect stop-by-stop pickup timings, and locate your evening boarding bay on the campus map.
+        </p>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <a href="#routes" class="btn btn-white">Browse All Routes</a>
+          <a href="#parking-map" class="btn btn-outline" style="background:transparent; color:#fff; border-color:rgba(255,255,255,0.45);">Campus Bay Map</a>
+        </div>
+      </div>
+      <div class="hero-stats" id="heroStats">
+        <div class="stat-card">
+          <div class="stat-value" id="statRoutes">0</div>
+          <div class="stat-label">Active Bus Routes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statStops">0</div>
+          <div class="stat-label">Total Boarding Stops</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statOnTime">0%</div>
+          <div class="stat-label">Routes On Time</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statSeats">0</div>
+          <div class="stat-label">Total Fleet Seats</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+    <div class="search-panel">
+      <form class="search-grid" id="filterForm" onsubmit="return false;">
+        <div class="field">
+          <label for="searchInput">Search Stop, Route No., or Area</label>
+          <input
+            type="text"
+            id="searchInput"
+            class="input"
+            placeholder="e.g., 111, Tambaram, Ambattur, Thiruvanmiyur, Ponneri..."
+          />
+        </div>
+        <div class="field">
+          <label for="statusFilter">Status</label>
+          <select id="statusFilter" class="select">
+            <option value="all">All Statuses</option>
+            <option value="On Time">On Time</option>
+            <option value="Delayed">Delayed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="shiftFilter">Shift</label>
+          <select id="shiftFilter" class="select">
+            <option value="all">All Shifts</option>
+            <option value="Morning & Evening">Morning &amp; Evening</option>
+            <option value="Standby / Maintenance">Standby / Maintenance</option>
+          </select>
+        </div>
+        <button type="button" id="resetFiltersBtn" class="btn btn-outline">Reset</button>
+      </form>
+    </div>
+  </div>
+
+  <main>
+    <section class="section" id="routes">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Bus Routes &amp; Schedules</h2>
+            <p id="resultsSummary">Showing all available college bus routes</p>
+          </div>
+        </div>
+        <div class="routes-grid" id="routesGrid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="parking-map" style="padding-top: 8px;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Campus Bus Parking Bay Map</h2>
+            <p>Clear schematic layout of campus roads and bus stands — select or click any bus number to see where it stands and view its stops</p>
+          </div>
+        </div>
+        <div class="parking-map-card">
+          <div class="map-toolbar">
+            <div class="map-finder">
+              <label for="standFinderSelect" style="font-size:0.84rem; font-weight:700; color:var(--green-900);">Where does my bus stand?</label>
+              <select id="standFinderSelect" class="select" style="width:auto; min-width:240px;">
+                <option value="">Select Bus Route...</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="clearStandHighlightBtn" class="btn btn-outline btn-sm">Clear Selection</button>
+            </div>
+          </div>
+
+          <div class="stand-callout" id="standCallout" hidden>
+            <div id="standCalloutText"></div>
+            <button type="button" class="btn btn-primary btn-sm" id="standCalloutStopsBtn">View Route Stops</button>
+          </div>
+
+          <div class="line-map-wrap">
+            <svg id="campusLineMap" class="campus-svg" viewBox="0 0 1100 860" role="img" aria-label="Campus Bus Parking Line Map">
+              <!-- Dynamic Squares / Zones Layer -->
+              <g id="svgZonesLayer"></g>
+              <!-- Entry Road & Spine Center Lines + Roundabout -->
+              <line x1="104" y1="623" x2="490" y2="623" stroke="#65a30d" stroke-width="2.5" stroke-dasharray="8 6" style="pointer-events:none;" />
+              <line x1="281" y1="304" x2="281" y2="600" stroke="#65a30d" stroke-width="2.5" stroke-dasharray="8 6" style="pointer-events:none;" />
+              <circle cx="281" cy="623" r="18" fill="#f7fee7" stroke="#4d7c0f" stroke-width="3" style="pointer-events:none;" />
+              <!-- Dynamic Buildings & Bus Bays Layers -->
+              <g id="svgBuildingsLayer"></g>
+              <g id="svgBaysLayer"></g>
+            </svg>
+          </div>
+
+          <div class="map-legend">
+            <span><span class="legend-dot" style="background:#ecfdf5; border:1.5px solid #047857;"></span>Active Bus Stand (Click to inspect route)</span>
+            <span><span class="legend-dot" style="background:#f59e0b; border:1.5px solid #92400e;"></span>Selected Bus Stand</span>
+            <span><span class="legend-dot" style="background:#f1f5f9; border:1.5px dashed #94a3b8;"></span>Extra / Standby Bay (Ex)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="notices" style="padding-top: 8px;">
+      <div class="container info-grid">
+        <div class="panel">
+          <div class="section-header" style="margin-bottom: 16px;">
+            <div>
+              <h2>Announcements &amp; Delays</h2>
+              <p>Latest transport desk bulletins and route advisories</p>
+            </div>
+          </div>
+          <div class="notice-list" id="noticesList"></div>
+        </div>
+
+        <div class="panel" id="contacts">
+          <div class="section-header" style="margin-bottom: 16px;">
+            <div>
+              <h2>Transport &amp; Emergency Contacts</h2>
+              <p id="officeHoursText">Mon - Sat, 6:00 AM - 6:30 PM</p>
+            </div>
+          </div>
+          <div class="contact-list" id="contactsList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Interactive Route Details Modal -->
+  <div class="modal-backdrop" id="routeModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <span class="route-code" id="modalRouteCode" style="margin-bottom: 4px; background:rgba(255,255,255,0.2);">111</span>
+          <h3 id="modalTitle">Route Details</h3>
+        </div>
+        <button class="modal-close" id="closeModalBtn" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong id="footerCollegeName">RMK Engineering College</strong> — Transport Department
+      </div>
+      <div>
+        Update routes or schedules in <a href="admin.html" style="color: #ffffff; text-decoration: underline; font-weight: 600;">Admin Dashboard</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

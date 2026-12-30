@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — CampusRide College Bus Transport</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-icon" id="adminBrandIcon"><img src="assets/logo-crest.png" alt="R.M.K. Engineering College Logo" class="brand-logo-img" /></div>
+        <div class="brand-text">
+          <strong>Transport Admin</strong>
+          <span id="adminCollegeLabel">R.M.K. Engineering College</span>
+        </div>
+      </a>
+      <nav class="nav-links" style="display:flex;">
+        <a href="index.html">← Back to Student Portal</a>
+        <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm" hidden>Lock Admin</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="admin-header">
+    <div class="container">
+      <h1>Transport Admin Dashboard</h1>
+      <p>Add or update bus routes, manage stops &amp; driver details, post delay alerts, and customize college info. Changes sync immediately to the student portal.</p>
+    </div>
+  </section>
+
+  <main class="section">
+    <div class="container">
+      <!-- Admin Login Gate -->
+      <section id="adminLoginGate" class="panel" style="max-width:440px; margin:24px auto;">
+        <h2 style="font-size:1.35rem; margin-bottom:6px;">Admin Access Required</h2>
+        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:16px;">
+          Only authorized transport administrators can edit routes, bus stands, squares, or announcements.
+        </p>
+        <form id="adminLoginForm" class="form-stack">
+          <div class="field">
+            <label for="adminPasscodeInput">Admin Passcode</label>
+            <input id="adminPasscodeInput" type="password" class="input" placeholder="Enter admin passcode" required />
+          </div>
+          <div id="adminLoginError" style="color:var(--red-600); font-size:0.84rem;" hidden>
+            Incorrect passcode. Please try again.
+          </div>
+          <button type="submit" class="btn btn-primary">Unlock Admin Dashboard</button>
+          <div style="font-size:0.78rem; color:var(--text-light);">
+            Default passcode: <code>rmkadmin2026</code> (can be changed in College &amp; Contacts after login)
+          </div>
+        </form>
+      </section>
+
+      <div id="adminProtectedContent" hidden>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="routesTab" type="button">Routes &amp; Buses</button>
+        <button class="tab-btn" data-tab="mapEditorTab" type="button" id="mapEditorTabBtn">Campus Map Editor</button>
+        <button class="tab-btn" data-tab="noticesTab" type="button">Announcements &amp; Delays</button>
+        <button class="tab-btn" data-tab="settingsTab" type="button">College &amp; Contacts</button>
+      </div>
+
+      <!-- Tab 1: Routes & Buses -->
+      <section id="routesTab" class="tab-panel">
+        <div class="admin-grid">
+          <div class="panel">
+            <h2 id="routeFormTitle" style="font-size:1.2rem; margin-bottom:14px;">Add New Bus Route</h2>
+            <form id="routeForm" class="form-stack">
+              <input type="hidden" id="editingRouteId" value="" />
+              <div class="field">
+                <label for="routeId">Route Code *</label>
+                <input id="routeId" class="input" placeholder="e.g. R-106" required />
+              </div>
+              <div class="field">
+                <label for="routeName">Route Name *</label>
+                <input id="routeName" class="input" placeholder="e.g. East Valley Express" required />
+              </div>
+              <div class="field">
+                <label for="busNumber">Bus Number *</label>
+                <input id="busNumber" class="input" placeholder="e.g. KA-01-CB-120" required />
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="field">
+                  <label for="driverName">Driver Name *</label>
+                  <input id="driverName" class="input" placeholder="Full Name" required />
+                </div>
+                <div class="field">
+                  <label for="driverPhone">Driver Phone *</label>
+                  <input id="driverPhone" class="input" placeholder="+91 98..." required />
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="field">
+                  <label for="capacity">Seat Capacity</label>
+                  <input id="capacity" type="number" class="input" value="48" min="10" max="90" required />
+                </div>
+                <div class="field">
+                  <label for="shift">Shift</label>
+                  <select id="shift" class="select">
+                    <option value="Morning & Evening">Morning &amp; Evening</option>
+                    <option value="All Day Shuttle">All Day Shuttle</option>
+                    <option value="Afternoon Special">Afternoon Special</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="field">
+                  <label for="departureTime">Morning Departs</label>
+                  <input id="departureTime" class="input" placeholder="07:15 AM" required />
+                </div>
+                <div class="field">
+                  <label for="returnTime">Campus Return</label>
+                  <input id="returnTime" class="input" placeholder="04:45 PM" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="status">Current Status</label>
+                <select id="status" class="select">
+                  <option value="On Time">On Time</option>
+                  <option value="Delayed">Delayed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="delayNote">Delay Note (optional)</label>
+                <input id="delayNote" class="input" placeholder="e.g. 10 mins late due to traffic" />
+              </div>
+              <div class="field">
+                <label for="stopsInput">Stops (one per line: Stop Name | Time | Landmark)</label>
+                <textarea id="stopsInput" class="textarea" rows="4" placeholder="City Square | 07:15 AM | Clock Tower&#10;Main Campus | 08:00 AM | Academic Gate" required></textarea>
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button type="submit" class="btn btn-primary" style="flex:1;">Save Route</button>
+                <button type="button" id="cancelEditBtn" class="btn btn-outline" hidden>Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; flex-wrap:wrap;">
+              <h2 style="font-size:1.2rem;">Active Fleet &amp; Routes (<span id="adminRouteCount">0</span>)</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Route</th>
+                    <th>Bus &amp; Driver</th>
+                    <th>Timings</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adminRoutesTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Campus Map Editor -->
+      <section id="mapEditorTab" class="tab-panel" hidden>
+        <div class="map-editor-stack">
+          <div class="panel">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+              <div>
+                <h2 style="font-size:1.2rem;">Edit Bus Positions &amp; Add Bus</h2>
+                <p style="font-size:0.84rem; color:var(--text-muted); margin-top:2px;">
+                  <strong>Drag any bus bay</strong> directly on the larger map below to move it, or click a bay to reassign its bus number.
+                </p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="addBayModeBtn" class="btn btn-primary btn-sm">+ Add New Bus Bay</button>
+                <button type="button" id="addBuildingModeBtn" class="btn btn-outline btn-sm">+ Add Building (Text)</button>
+                <button type="button" id="addZoneModeBtn" class="btn btn-outline btn-sm">+ Add Square / Zone</button>
+                <button type="button" id="swapBayModeBtn" class="btn btn-outline btn-sm">⇄ Swap Two Buses</button>
+                <button type="button" class="btn btn-outline btn-sm map-zoom-btn" data-zoom="100%">100%</button>
+                <button type="button" class="btn btn-outline btn-sm map-zoom-btn" data-zoom="130%">130%</button>
+                <button type="button" class="btn btn-outline btn-sm map-zoom-btn" data-zoom="160%">160%</button>
+                <button type="button" id="resetMapBtn" class="btn btn-danger btn-sm">Reset Map</button>
+              </div>
+            </div>
+
+            <div id="mapModeBanner" class="stand-callout" hidden style="margin-bottom:14px;"></div>
+
+            <form id="bayEditorForm" class="map-editor-controls-grid">
+              <input type="hidden" id="editBayId" value="" />
+              <div class="field">
+                <label for="bayRouteSelect">Assigned Bus Route</label>
+                <select id="bayRouteSelect" class="select" disabled>
+                  <option value="">Select a bay on the map first...</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="bayZoneInput">Zone / Area Label</label>
+                <input id="bayZoneInput" class="input" placeholder="e.g. North Parking Lot (13x)" disabled />
+              </div>
+              <div class="field">
+                <label for="bayXInput">Position X</label>
+                <input id="bayXInput" type="number" class="input" min="10" max="1040" disabled />
+              </div>
+              <div class="field">
+                <label for="bayYInput">Position Y</label>
+                <input id="bayYInput" type="number" class="input" min="10" max="820" disabled />
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="submit" id="saveBayBtn" class="btn btn-primary btn-sm" disabled>Save Bay</button>
+                <button type="button" id="moveBayOnMapBtn" class="btn btn-outline btn-sm" disabled>Click Map to Move</button>
+                <button type="button" id="deleteBayBtn" class="btn btn-danger btn-sm" disabled>Delete</button>
+              </div>
+            </form>
+
+            <form id="buildingEditorForm" class="map-editor-controls-grid" hidden style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+              <input type="hidden" id="editBuildingId" value="" />
+              <div class="field">
+                <label for="buildingTitleInput">Building Name / Text</label>
+                <input id="buildingTitleInput" class="input" placeholder="e.g. LIB & LAB" required />
+              </div>
+              <div class="field">
+                <label for="buildingSubInput">Subtitle (optional)</label>
+                <input id="buildingSubInput" class="input" placeholder="e.g. Library & Laboratories" />
+              </div>
+              <div class="field">
+                <label for="buildingShapeSelect">Building Shape</label>
+                <select id="buildingShapeSelect" class="select">
+                  <option value="rect">Rectangle</option>
+                  <option value="u-court">Courtyard Block</option>
+                  <option value="h-block">H-Shape Block</option>
+                  <option value="stepped-l">Stepped L-Block</option>
+                  <option value="temple">Temple / Pavilion</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="buildingWInput">Width</label>
+                <input id="buildingWInput" type="number" class="input" min="80" max="500" required />
+              </div>
+              <div class="field">
+                <label for="buildingHInput">Height</label>
+                <input id="buildingHInput" type="number" class="input" min="50" max="400" required />
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary btn-sm">Save Building</button>
+                <button type="button" id="deleteBuildingBtn" class="btn btn-danger btn-sm">Delete Building</button>
+              </div>
+            </form>
+
+            <form id="zoneEditorForm" class="map-editor-controls-grid" hidden style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+              <input type="hidden" id="editZoneId" value="" />
+              <div class="field">
+                <label for="zoneLabelInput">Square / Zone Label</label>
+                <input id="zoneLabelInput" class="input" placeholder="e.g. NORTH PARKING LOT" />
+              </div>
+              <div class="field">
+                <label for="zoneSubInput">Sublabel (optional)</label>
+                <input id="zoneSubInput" class="input" placeholder="e.g. Extra Bus Area" />
+              </div>
+              <div class="field">
+                <label for="zoneKindSelect">Square Style</label>
+                <select id="zoneKindSelect" class="select">
+                  <option value="parking">Parking Lot (Light)</option>
+                  <option value="park">Park / Green Area</option>
+                  <option value="road">Road Strip</option>
+                  <option value="dark">Dark Block</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="zoneXInput">Position X</label>
+                <input id="zoneXInput" type="number" class="input" min="10" max="1050" required />
+              </div>
+              <div class="field">
+                <label for="zoneYInput">Position Y</label>
+                <input id="zoneYInput" type="number" class="input" min="10" max="820" required />
+              </div>
+              <div class="field">
+                <label for="zoneWInput">Width</label>
+                <input id="zoneWInput" type="number" class="input" min="24" max="1000" required />
+              </div>
+              <div class="field">
+                <label for="zoneHInput">Height</label>
+                <input id="zoneHInput" type="number" class="input" min="24" max="600" required />
+              </div>
+              <div class="field">
+                <label for="zoneDashedCheck" style="display:flex; align-items:center; gap:6px; text-transform:none;">
+                  <input id="zoneDashedCheck" type="checkbox" /> Dashed Border
+                </label>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary btn-sm">Save Square</button>
+                <button type="button" id="deleteZoneBtn" class="btn btn-danger btn-sm">Delete Square</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="line-map-wrap map-editor-wrap">
+              <svg id="adminLineMap" class="campus-svg" viewBox="0 0 1100 860" role="img" aria-label="Editable Campus Bus Map">
+                <g id="adminSvgZonesLayer"></g>
+                <line x1="104" y1="623" x2="490" y2="623" stroke="#65a30d" stroke-width="2.5" stroke-dasharray="8 6" style="pointer-events:none;" />
+                <line x1="281" y1="304" x2="281" y2="600" stroke="#65a30d" stroke-width="2.5" stroke-dasharray="8 6" style="pointer-events:none;" />
+                <circle cx="281" cy="623" r="18" fill="#f7fee7" stroke="#4d7c0f" stroke-width="3" style="pointer-events:none;" />
+                <g id="adminSvgBuildingsLayer"></g>
+                <g id="adminSvgBaysLayer"></g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Announcements & Delays -->
+      <section id="noticesTab" class="tab-panel" hidden>
+        <div class="admin-grid">
+          <div class="panel">
+            <h2 style="font-size:1.2rem; margin-bottom:14px;">Post Announcement / Alert</h2>
+            <form id="noticeForm" class="form-stack">
+              <div class="field">
+                <label for="noticeTitle">Title *</label>
+                <input id="noticeTitle" class="input" placeholder="e.g. Route R-101 Evening Timing Change" required />
+              </div>
+              <div class="field">
+                <label for="noticePriority">Priority</label>
+                <select id="noticePriority" class="select">
+                  <option value="normal">Normal Notice</option>
+                  <option value="delay">Delay Alert</option>
+                  <option value="high">High Priority / Urgent</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="noticeBody">Message *</label>
+                <textarea id="noticeBody" class="textarea" rows="4" placeholder="Enter details for students and staff..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Publish Announcement</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2 style="font-size:1.2rem; margin-bottom:14px;">Published Bulletins</h2>
+            <div id="adminNoticesList" class="notice-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: College & Contacts -->
+      <section id="settingsTab" class="tab-panel" hidden>
+        <div class="panel" style="max-width:620px;">
+          <h2 style="font-size:1.2rem; margin-bottom:14px;">College &amp; Transport Desk Settings</h2>
+          <form id="settingsForm" class="form-stack">
+            <div class="field">
+              <label for="collegeNameInput">College / University Name</label>
+              <input id="collegeNameInput" class="input" required />
+            </div>
+            <div class="field">
+              <label for="officePhoneInput">Transport Control Desk Phone</label>
+              <input id="officePhoneInput" class="input" required />
+            </div>
+            <div class="field">
+              <label for="emergencyPhoneInput">24/7 Emergency Helpline</label>
+              <input id="emergencyPhoneInput" class="input" required />
+            </div>
+            <div class="field">
+              <label for="officeHoursInput">Office Hours</label>
+              <input id="officeHoursInput" class="input" required />
+            </div>
+            <div class="field">
+              <label for="adminNewPasscodeInput">Admin Passcode</label>
+              <input id="adminNewPasscodeInput" type="text" class="input" required />
+            </div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px;">
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+              <button type="button" id="resetDemoBtn" class="btn btn-danger">Reset All Demo Data</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      </div><!-- /#adminProtectedContent -->
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
