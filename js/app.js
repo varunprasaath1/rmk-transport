@@ -515,3 +515,6 @@ elements.mobileMenuBtn.addEventListener('click', () => {
 window.addEventListener('storage', renderAll);
 
 renderAll();
+TransportStore.syncFromCloud().then((updated) => {
+  if (updated) renderAll();
+});

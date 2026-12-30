@@ -1,5 +1,9 @@
 // Shared localStorage-backed data store for College Bus Transport
 
+const SUPABASE_URL = 'https://wcvjpjtplywfbavpsodm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_A0_5xVffPnvuDipV6Bx5LQ_KW8DYu7l';
+const ADMIN_PASS_SESSION_KEY = 'campusride_admin_passcode';
+
 const STORAGE_KEYS = {
   ROUTES: 'campusride_routes_v3',
   NOTICES: 'campusride_notices_v2',
@@ -532,18 +536,111 @@ function saveJSON(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+const CLOUD_KEY_MAP = {
+  routes: STORAGE_KEYS.ROUTES,
+  notices: STORAGE_KEYS.NOTICES,
+  settings: STORAGE_KEYS.SETTINGS,
+  map_bays: STORAGE_KEYS.MAP_BAYS,
+  map_buildings: STORAGE_KEYS.MAP_BUILDINGS,
+  map_zones: STORAGE_KEYS.MAP_ZONES
+};
+
+async function pushCloudState(cloudKey, value) {
+  const passcode = sessionStorage.getItem(ADMIN_PASS_SESSION_KEY);
+  if (!passcode) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_transport_state`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        p_passcode: passcode,
+        p_key: cloudKey,
+        p_data: value
+      })
+    });
+    if (!res.ok) return false;
+    return await res.json();
+  } catch {
+    return false;
+  }
+}
+
 export const TransportStore = {
+  async syncFromCloud() {
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/campus_transport_state?select=key,data`,
+        {
+          headers: { apikey: SUPABASE_KEY }
+        }
+      );
+      if (!res.ok) return false;
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return false;
+      for (const row of rows) {
+        const storageKey = CLOUD_KEY_MAP[row.key];
+        if (storageKey && row.data !== undefined && row.data !== null) {
+          saveJSON(storageKey, row.data);
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  async verifyPasscodeCloud(passcode) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verify_admin_passcode`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_passcode: passcode })
+      });
+      if (!res.ok) return passcode === (this.getSettings().adminPasscode || 'rmkadmin2026');
+      return Boolean(await res.json());
+    } catch {
+      return passcode === (this.getSettings().adminPasscode || 'rmkadmin2026');
+    }
+  },
+  async updatePasscodeCloud(currentPasscode, newPasscode) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_admin_passcode`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_current_passcode: currentPasscode,
+          p_new_passcode: newPasscode
+        })
+      });
+      if (!res.ok) return false;
+      return Boolean(await res.json());
+    } catch {
+      return false;
+    }
+  },
   getSettings() {
     return loadJSON(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
   },
   saveSettings(settings) {
-    saveJSON(STORAGE_KEYS.SETTINGS, settings);
+    const publicSettings = { ...settings };
+    delete publicSettings.adminPasscode;
+    saveJSON(STORAGE_KEYS.SETTINGS, publicSettings);
+    pushCloudState('settings', publicSettings);
   },
   getRoutes() {
     return loadJSON(STORAGE_KEYS.ROUTES, DEFAULT_ROUTES);
   },
   saveRoutes(routes) {
     saveJSON(STORAGE_KEYS.ROUTES, routes);
+    pushCloudState('routes', routes);
   },
   upsertRoute(route) {
     const routes = this.getRoutes();
@@ -566,6 +663,7 @@ export const TransportStore = {
   },
   saveNotices(notices) {
     saveJSON(STORAGE_KEYS.NOTICES, notices);
+    pushCloudState('notices', notices);
   },
   addNotice(notice) {
     const notices = this.getNotices();
@@ -583,9 +681,11 @@ export const TransportStore = {
   },
   saveMapBays(bays) {
     saveJSON(STORAGE_KEYS.MAP_BAYS, bays);
+    pushCloudState('map_bays', bays);
   },
   resetMapBays() {
     saveJSON(STORAGE_KEYS.MAP_BAYS, DEFAULT_MAP_BAYS);
+    pushCloudState('map_bays', DEFAULT_MAP_BAYS);
     return structuredClone(DEFAULT_MAP_BAYS);
   },
   getMapBuildings() {
@@ -593,9 +693,11 @@ export const TransportStore = {
   },
   saveMapBuildings(buildings) {
     saveJSON(STORAGE_KEYS.MAP_BUILDINGS, buildings);
+    pushCloudState('map_buildings', buildings);
   },
   resetMapBuildings() {
     saveJSON(STORAGE_KEYS.MAP_BUILDINGS, DEFAULT_MAP_BUILDINGS);
+    pushCloudState('map_buildings', DEFAULT_MAP_BUILDINGS);
     return structuredClone(DEFAULT_MAP_BUILDINGS);
   },
   getMapZones() {
@@ -603,17 +705,19 @@ export const TransportStore = {
   },
   saveMapZones(zones) {
     saveJSON(STORAGE_KEYS.MAP_ZONES, zones);
+    pushCloudState('map_zones', zones);
   },
   resetMapZones() {
     saveJSON(STORAGE_KEYS.MAP_ZONES, DEFAULT_MAP_ZONES);
+    pushCloudState('map_zones', DEFAULT_MAP_ZONES);
     return structuredClone(DEFAULT_MAP_ZONES);
   },
   resetAll() {
-    saveJSON(STORAGE_KEYS.ROUTES, DEFAULT_ROUTES);
-    saveJSON(STORAGE_KEYS.NOTICES, DEFAULT_NOTICES);
-    saveJSON(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
-    saveJSON(STORAGE_KEYS.MAP_BAYS, DEFAULT_MAP_BAYS);
-    saveJSON(STORAGE_KEYS.MAP_BUILDINGS, DEFAULT_MAP_BUILDINGS);
-    saveJSON(STORAGE_KEYS.MAP_ZONES, DEFAULT_MAP_ZONES);
+    this.saveRoutes(DEFAULT_ROUTES);
+    this.saveNotices(DEFAULT_NOTICES);
+    this.saveSettings(DEFAULT_SETTINGS);
+    this.saveMapBays(DEFAULT_MAP_BAYS);
+    this.saveMapBuildings(DEFAULT_MAP_BUILDINGS);
+    this.saveMapZones(DEFAULT_MAP_ZONES);
   }
 };

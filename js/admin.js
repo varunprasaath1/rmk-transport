@@ -1,6 +1,7 @@
 import { TransportStore } from './data.js';
 
 const ADMIN_SESSION_KEY = 'campusride_admin_unlocked';
+const ADMIN_PASS_SESSION_KEY = 'campusride_admin_passcode';
 const adminLoginGate = document.getElementById('adminLoginGate');
 const adminProtectedContent = document.getElementById('adminProtectedContent');
 const adminLoginForm = document.getElementById('adminLoginForm');
@@ -9,7 +10,9 @@ const adminLoginError = document.getElementById('adminLoginError');
 const adminLogoutBtn = document.getElementById('adminLogoutBtn');
 
 function updateAdminAuthUI() {
-  const unlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+  const unlocked =
+    sessionStorage.getItem(ADMIN_SESSION_KEY) === '1' &&
+    Boolean(sessionStorage.getItem(ADMIN_PASS_SESSION_KEY));
   if (adminLoginGate) adminLoginGate.hidden = unlocked;
   if (adminProtectedContent) adminProtectedContent.hidden = !unlocked;
   if (adminLogoutBtn) adminLogoutBtn.hidden = !unlocked;
@@ -18,15 +21,22 @@ function updateAdminAuthUI() {
   }
 }
 
-adminLoginForm?.addEventListener('submit', (e) => {
+adminLoginForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const expected = TransportStore.getSettings().adminPasscode || 'rmkadmin2026';
-  if (adminPasscodeInput.value === expected) {
+  const entered = adminPasscodeInput.value;
+  const valid = await TransportStore.verifyPasscodeCloud(entered);
+  if (valid) {
     sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+    sessionStorage.setItem(ADMIN_PASS_SESSION_KEY, entered);
     adminLoginError.hidden = true;
     adminPasscodeInput.value = '';
+    await TransportStore.syncFromCloud();
+    renderRoutesTable();
+    renderAdminNotices();
+    loadSettingsForm();
+    renderAdminMap();
     updateAdminAuthUI();
-    showToast('Admin dashboard unlocked');
+    showToast('Admin dashboard unlocked (Cloud sync active)');
   } else {
     adminLoginError.hidden = false;
   }
@@ -34,6 +44,7 @@ adminLoginForm?.addEventListener('submit', (e) => {
 
 adminLogoutBtn?.addEventListener('click', () => {
   sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  sessionStorage.removeItem(ADMIN_PASS_SESSION_KEY);
   updateAdminAuthUI();
   showToast('Admin dashboard locked');
 });
@@ -275,21 +286,28 @@ function loadSettingsForm() {
   document.getElementById('emergencyPhoneInput').value = s.emergencyHelpline;
   document.getElementById('officeHoursInput').value = s.officeHours;
   const passEl = document.getElementById('adminNewPasscodeInput');
-  if (passEl) passEl.value = s.adminPasscode || 'rmkadmin2026';
+  if (passEl) passEl.value = sessionStorage.getItem(ADMIN_PASS_SESSION_KEY) || '';
 }
 
-document.getElementById('settingsForm').addEventListener('submit', (e) => {
+document.getElementById('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const currentPass = sessionStorage.getItem(ADMIN_PASS_SESSION_KEY) || 'rmkadmin2026';
+  const newPass = document.getElementById('adminNewPasscodeInput')?.value.trim();
+  if (newPass && newPass !== currentPass) {
+    const ok = await TransportStore.updatePasscodeCloud(currentPass, newPass);
+    if (ok) {
+      sessionStorage.setItem(ADMIN_PASS_SESSION_KEY, newPass);
+    }
+  }
   TransportStore.saveSettings({
     collegeName: document.getElementById('collegeNameInput').value.trim(),
     logoDataUrl: 'assets/logo-crest.png',
     transportOfficePhone: document.getElementById('officePhoneInput').value.trim(),
     emergencyHelpline: document.getElementById('emergencyPhoneInput').value.trim(),
-    officeHours: document.getElementById('officeHoursInput').value.trim(),
-    adminPasscode: document.getElementById('adminNewPasscodeInput')?.value.trim() || 'rmkadmin2026'
+    officeHours: document.getElementById('officeHoursInput').value.trim()
   });
   loadSettingsForm();
-  showToast('College settings saved');
+  showToast('College settings saved to cloud');
 });
 
 document.getElementById('resetDemoBtn').addEventListener('click', () => {
